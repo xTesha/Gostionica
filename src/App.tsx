@@ -56,7 +56,11 @@ import {
   Car,
   MapPin,
   FileText,
-  AlertTriangle
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight
 } from 'lucide-react';
 
 export default function App() {
@@ -86,6 +90,15 @@ export default function App() {
   const [selectedShowFilter, setSelectedShowFilter] = useState<ShowId | 'all'>('all');
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<GuestConfirmationStatus | 'all'>('all');
   const [timeFilter, setTimeFilter] = useState<'all' | 'today' | 'tomorrow' | 'week'>('all');
+
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState<number>(25);
+
+  // Reset pagination to page 1 on filter changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, selectedShowFilter, selectedStatusFilter, timeFilter]);
 
   // Real-time local clock
   const [timeStr, setTimeStr] = useState('');
@@ -373,57 +386,67 @@ export default function App() {
     return userProfile.assignedShow === guest.showId;
   };
 
-  // Export filtered list to Sheets-compatible format (CSV UTF-16LE with tab separator to render perfectly in Excel in any locale with no character errors)
+  // Export filtered list to Sheets-compatible format (CSV UTF-8 with semicolon separator to render perfectly in Excel in any locale with no character errors and auto-expanded visual columns)
   const handleExportCSV = () => {
     if (filteredGuests.length === 0) {
       showToast('Nema podataka za preuzimanje sa trenutnim filtriranjem.', 'info');
       return;
     }
 
-    const headers = ['Emisija', 'Datum gostovanja', 'Vreme gostovanja', 'Gost (Ime i prezime)', 'Funkcija / Zanimanje', 'Tema razgovora', 'Kontakt telefon', 'Status dolaska', 'Napomene i logistika', 'Zabeležio urednik', 'Datum unosa u sistem'];
+    const headers = [
+      'Emisija', 
+      'Datum gostovanja', 
+      'Vreme gostovanja', 
+      'Gost (Ime i prezime)', 
+      'Funkcija / Zanimanje', 
+      'Tema razgovora', 
+      'Kontakt telefon', 
+      'Status dolaska', 
+      'Napomene i logistika', 
+      'Zabeležio urednik', 
+      'Datum unosa u sistem'
+    ];
+
     const rows = filteredGuests.map(g => {
       const showName = SHOWS[g.showId]?.name || g.showId;
       const statusLabel = GUEST_STATUS_MAP[g.status]?.label || g.status;
       const appointmentDateFormatted = new Date(g.appointmentDate).toLocaleDateString('sr-RS');
       const createdAtFormatted = new Date(g.createdAt).toLocaleDateString('sr-RS') + ' ' + new Date(g.createdAt).toLocaleTimeString('sr-RS', { hour: '2-digit', minute: '2-digit' });
 
-      // Clean notes to avoid breaking rows
-      const cleanNotes = (g.notes || '').replace(/\r?\n|\r|\t/g, " ").replace(/"/g, '""');
-      const cleanFullName = (g.fullName || '').replace(/\t/g, " ").replace(/"/g, '""');
-      const cleanOccupation = (g.occupation || '').replace(/\t/g, " ").replace(/"/g, '""');
-      const cleanTopic = (g.topic || '').replace(/\t/g, " ").replace(/"/g, '""');
-      const cleanPhone = (g.contactPhone || '').replace(/\t/g, " ").replace(/"/g, '""');
-      const cleanEditor = (g.createdByName || '').replace(/\t/g, " ").replace(/"/g, '""');
+      // Clean values to avoid breaking CSV columns
+      const cleanShow = (showName || '').replace(/;/g, ' ').replace(/"/g, '""');
+      const cleanAppDate = (appointmentDateFormatted || '').replace(/;/g, ' ').replace(/"/g, '""');
+      const cleanAppTime = (g.appointmentTime || '10:00').replace(/;/g, ' ').replace(/"/g, '""');
+      const cleanFullName = (g.fullName || '').replace(/;/g, ' ').replace(/\r?\n|\r/g, ' ').replace(/"/g, '""');
+      const cleanOccupation = (g.occupation || '').replace(/;/g, ' ').replace(/\r?\n|\r/g, ' ').replace(/"/g, '""');
+      const cleanTopic = (g.topic || '').replace(/;/g, ' ').replace(/\r?\n|\r/g, ' ').replace(/"/g, '""');
+      const cleanPhone = (g.contactPhone || '').replace(/;/g, ' ').replace(/\r?\n|\r/g, ' ').replace(/"/g, '""');
+      const cleanStatus = (statusLabel || '').replace(/;/g, ' ').replace(/"/g, '""');
+      const cleanNotes = (g.notes || '').replace(/;/g, ' ').replace(/\r?\n|\r/g, ' ').replace(/"/g, '""');
+      const cleanEditor = (g.createdByName || '').replace(/;/g, ' ').replace(/"/g, '""');
+      const cleanCreated = (createdAtFormatted || '').replace(/;/g, ' ').replace(/"/g, '""');
 
       return [
-        `"${showName}"`,
-        `"${appointmentDateFormatted}"`,
-        `"${g.appointmentTime || '10:00'}"`,
+        `"${cleanShow}"`,
+        `"${cleanAppDate}"`,
+        `"${cleanAppTime}"`,
         `"${cleanFullName}"`,
         `"${cleanOccupation}"`,
         `"${cleanTopic}"`,
         `"${cleanPhone}"`,
-        `"${statusLabel}"`,
+        `"${cleanStatus}"`,
         `"${cleanNotes}"`,
         `"${cleanEditor}"`,
-        `"${createdAtFormatted}"`
+        `"${cleanCreated}"`
       ];
     });
 
-    const tsvContent = [
-      headers.map(h => `"${h}"`).join('\t'),
-      ...rows.map(row => row.join('\t'))
-    ].join('\r\n');
+    const csvContent = 'sep=;\n' + [
+      headers.map(h => h ? `"${h}"` : '""').join(';'), 
+      ...rows.map(row => row.join(';'))
+    ].join('\n');
 
-    // Create a UTF-16LE buffer with Byte Order Mark (0xFEFF)
-    const buffer = new ArrayBuffer(tsvContent.length * 2 + 2);
-    const view = new DataView(buffer);
-    view.setUint16(0, 0xFEFF, true); // UTF-16LE BOM
-    for (let i = 0; i < tsvContent.length; i++) {
-      view.setUint16((i + 1) * 2, tsvContent.charCodeAt(i), true);
-    }
-
-    const blob = new Blob([buffer], { type: 'text/csv;charset=utf-16le;' });
+    const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.setAttribute("href", url);
@@ -478,6 +501,47 @@ export default function App() {
 
     return matchesSearch && matchesShow && matchesStatus && matchesTime;
   });
+
+  // Pagination calculations
+  const totalItems = filteredGuests.length;
+  const totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = Math.min(startIndex + itemsPerPage, totalItems);
+  const paginatedGuests = filteredGuests.slice(startIndex, endIndex);
+
+  // Pagination helper to generate array of page numbers
+  const getPageNumbers = () => {
+    const pages = [];
+    const maxVisible = 5;
+    if (totalPages <= maxVisible) {
+      for (let i = 1; i <= totalPages; i++) {
+        pages.push(i);
+      }
+    } else {
+      if (currentPage <= 3) {
+        for (let i = 1; i <= 4; i++) {
+          pages.push(i);
+        }
+        pages.push('...');
+        pages.push(totalPages);
+      } else if (currentPage >= totalPages - 2) {
+        pages.push(1);
+        pages.push('...');
+        for (let i = totalPages - 3; i <= totalPages; i++) {
+          pages.push(i);
+        }
+      } else {
+        pages.push(1);
+        pages.push('...');
+        pages.push(currentPage - 1);
+        pages.push(currentPage);
+        pages.push(currentPage + 1);
+        pages.push('...');
+        pages.push(totalPages);
+      }
+    }
+    return pages;
+  };
 
   if (authLoading) {
     return (
@@ -993,7 +1057,7 @@ export default function App() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800 text-xs">
-                      {filteredGuests.map((guest, idx) => {
+                      {paginatedGuests.map((guest, idx) => {
                         const writable = canEditGuest(guest);
                         const showCfg = SHOWS[guest.showId];
                         const statusCfg = GUEST_STATUS_MAP[guest.status];
@@ -1183,7 +1247,7 @@ export default function App() {
 
                 {/* Mobile view: Card stack list */}
                 <div className="block md:hidden divide-y divide-zinc-200 dark:divide-zinc-800 bg-white dark:bg-zinc-900">
-                  {filteredGuests.map((guest) => {
+                  {paginatedGuests.map((guest) => {
                     const writable = canEditGuest(guest);
                     const showCfg = SHOWS[guest.showId];
                     const statusCfg = GUEST_STATUS_MAP[guest.status];
@@ -1380,6 +1444,116 @@ export default function App() {
                     );
                   })}
                 </div>
+
+                {/* Pagination Controls */}
+                {totalItems > 10 && (
+                  <div className="p-4 px-5 bg-white dark:bg-zinc-900 border-t border-zinc-200 dark:border-zinc-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+                    {/* Items range info and select size */}
+                    <div className="flex items-center gap-4 text-xs text-zinc-500 dark:text-zinc-400 font-medium w-full sm:w-auto justify-between sm:justify-start">
+                      <div className="flex items-center gap-1.5">
+                        <span>Prikaži po strani:</span>
+                        <select
+                          value={itemsPerPage}
+                          onChange={(e) => {
+                            setItemsPerPage(Number(e.target.value));
+                            setCurrentPage(1);
+                          }}
+                          className="p-1 px-2 border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-white rounded text-xs font-mono font-bold focus:outline-none focus:ring-1 focus:ring-zinc-900 cursor-pointer"
+                        >
+                          <option value={10}>10</option>
+                          <option value={25}>25</option>
+                          <option value={50}>50</option>
+                          <option value={100}>100</option>
+                          <option value={250}>250</option>
+                        </select>
+                      </div>
+                      <div className="font-semibold text-right sm:text-left">
+                        Prikazano <span className="font-mono text-zinc-900 dark:text-white">{totalItems === 0 ? 0 : startIndex + 1} - {endIndex}</span> od <span className="font-mono text-zinc-900 dark:text-white">{totalItems}</span> gostovanja
+                      </div>
+                    </div>
+
+                    {/* Page navigation buttons */}
+                    {totalPages > 1 && (
+                      <div className="flex items-center gap-1">
+                        {/* First page */}
+                        <button
+                          onClick={() => setCurrentPage(1)}
+                          disabled={currentPage === 1}
+                          className="p-1.5 rounded border border-zinc-200 dark:border-zinc-800 bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400 disabled:opacity-40 disabled:hover:bg-white dark:disabled:hover:bg-zinc-900 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                          title="Prva strana"
+                        >
+                          <ChevronsLeft className="w-4 h-4" />
+                        </button>
+
+                        {/* Prev page */}
+                        <button
+                          onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                          disabled={currentPage === 1}
+                          className="p-1.5 rounded border border-zinc-200 dark:border-zinc-800 bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400 disabled:opacity-40 disabled:hover:bg-white dark:disabled:hover:bg-zinc-900 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                          title="Prethodna strana"
+                        >
+                          <ChevronLeft className="w-4 h-4" />
+                        </button>
+
+                        {/* Page numbers */}
+                        <div className="hidden sm:flex items-center gap-1 mx-1">
+                          {getPageNumbers().map((page, idx) => {
+                            if (page === '...') {
+                              return (
+                                <span 
+                                  key={`dots-${idx}`} 
+                                  className="px-2.5 py-1 text-xs text-zinc-400 dark:text-zinc-600 font-mono"
+                                >
+                                  ...
+                                </span>
+                              );
+                            }
+
+                            const isCurrent = page === currentPage;
+                            return (
+                              <button
+                                key={`page-${page}`}
+                                onClick={() => setCurrentPage(Number(page))}
+                                className={`min-w-[28px] h-7 px-2 text-xs font-mono font-bold rounded flex items-center justify-center transition-colors border cursor-pointer ${
+                                  isCurrent
+                                    ? 'bg-zinc-900 border-zinc-900 text-white dark:bg-white dark:border-white dark:text-zinc-900'
+                                    : 'bg-white border-zinc-200 hover:border-zinc-300 hover:bg-zinc-50 text-zinc-700 dark:bg-zinc-900 dark:border-zinc-800 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:text-zinc-400'
+                                }`}
+                              >
+                                {page}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {/* Mobile direct indicators */}
+                        <div className="sm:hidden text-xs font-mono font-bold text-zinc-750 dark:text-zinc-300 mx-2">
+                          {currentPage} / {totalPages}
+                        </div>
+
+                        {/* Next page */}
+                        <button
+                          onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                          disabled={currentPage === totalPages}
+                          className="p-1.5 rounded border border-zinc-200 dark:border-zinc-800 bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400 disabled:opacity-40 disabled:hover:bg-white dark:disabled:hover:bg-zinc-900 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                          title="Sledeća strana"
+                        >
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+
+                        {/* Last page */}
+                        <button
+                          onClick={() => setCurrentPage(totalPages)}
+                          disabled={currentPage === totalPages}
+                          className="p-1.5 rounded border border-zinc-200 dark:border-zinc-800 bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400 disabled:opacity-40 disabled:hover:bg-white dark:disabled:hover:bg-zinc-900 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                          title="Poslednja strana"
+                        >
+                          <ChevronsRight className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </>
             )}
           </div>

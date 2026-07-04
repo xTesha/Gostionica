@@ -108,17 +108,36 @@ export default function WorkReportsModal({
     if (filteredReports.length === 0) return;
 
     // Build CSV Content
-    const headers = ['Datum', 'Novinar / Urednik', 'Email', 'Vreme slanja', 'Tekst Izvestaja'];
-    const rows = filteredReports.map(r => [
-      r.date,
-      r.userDisplayName,
-      r.userEmail,
-      new Date(r.createdAt).toLocaleTimeString('sr-RS', { hour: '2-digit', minute: '2-digit' }),
-      `"${r.content.replace(/"/g, '""').replace(/\n/g, ' ')}"`
-    ]);
+    const headers = [
+      'Datum', 
+      'Novinar / Urednik', 
+      'Email', 
+      'Vreme slanja', 
+      'Tekst Izveštaja'
+    ];
+    
+    const rows = filteredReports.map(r => {
+      const timeStr = new Date(r.createdAt).toLocaleTimeString('sr-RS', { hour: '2-digit', minute: '2-digit' });
+      const cleanDate = (r.date || '').replace(/;/g, ' ').replace(/"/g, '""');
+      const cleanName = (r.userDisplayName || '').replace(/;/g, ' ').replace(/"/g, '""');
+      const cleanEmail = (r.userEmail || '').replace(/;/g, ' ').replace(/"/g, '""');
+      const cleanContent = (r.content || '').replace(/;/g, ' ').replace(/\r?\n|\r/g, ' ').replace(/"/g, '""');
 
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      return [
+        `"${cleanDate}"`,
+        `"${cleanName}"`,
+        `"${cleanEmail}"`,
+        `"${timeStr}"`,
+        `"${cleanContent}"`
+      ];
+    });
+
+    const csvContent = 'sep=;\n' + [
+      headers.map(h => h ? `"${h}"` : '""').join(';'), 
+      ...rows.map(e => e.join(';'))
+    ].join('\n');
+
+    const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
