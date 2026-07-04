@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { collection, query, where, onSnapshot, orderBy, doc, deleteDoc } from 'firebase/firestore';
 import { db } from '../firebase';
-import { UserProfile, WorkReport } from '../types';
+import { UserProfile, WorkReport, Guest } from '../types';
 import { 
   FileText, 
   CheckCircle, 
@@ -15,10 +15,12 @@ import {
   ChevronDown, 
   ChevronUp, 
   Loader,
-  RefreshCw
+  RefreshCw,
+  BookOpen
 } from 'lucide-react';
 import SubmitWorkReportModal from './SubmitWorkReportModal';
 import ChangePasswordModal from './ChangePasswordModal';
+import PhonebookModal from './PhonebookModal';
 
 interface JournalistDashboardProps {
   userProfile: UserProfile;
@@ -27,6 +29,7 @@ interface JournalistDashboardProps {
   timeStr: string;
   dateStr: string;
   showToast: (message: string, type: 'success' | 'error') => void;
+  guests: Guest[];
 }
 
 export default function JournalistDashboard({
@@ -35,10 +38,12 @@ export default function JournalistDashboard({
   handleLogout,
   timeStr,
   dateStr,
-  showToast
+  showToast,
+  guests
 }: JournalistDashboardProps) {
   const [isSubmitOpen, setIsSubmitOpen] = useState(false);
   const [isPasswordOpen, setIsPasswordOpen] = useState(false);
+  const [isPhonebookOpen, setIsPhonebookOpen] = useState(false);
   
   // History of reports
   const [reports, setReports] = useState<WorkReport[]>([]);
@@ -174,6 +179,14 @@ export default function JournalistDashboard({
 
               <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800 flex flex-col gap-2">
                 <button
+                  onClick={() => setIsPhonebookOpen(true)}
+                  className="w-full py-2.5 bg-red-600 hover:bg-red-700 text-white text-[10px] font-mono font-bold uppercase tracking-widest rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 shadow-xs"
+                >
+                  <BookOpen className="w-4 h-4" />
+                  Telefonski Imenik
+                </button>
+
+                <button
                   onClick={() => setIsPasswordOpen(true)}
                   className="w-full py-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-750 text-zinc-700 dark:text-zinc-350 text-[10px] font-mono font-bold uppercase tracking-widest rounded transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 border border-zinc-200 dark:border-zinc-850"
                 >
@@ -301,6 +314,18 @@ export default function JournalistDashboard({
             onClose={() => setIsPasswordOpen(false)}
             showToast={showToast}
             userProfile={userProfile}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isPhonebookOpen && (
+          <PhonebookModal
+            isOpen={isPhonebookOpen}
+            onClose={() => setIsPhonebookOpen(false)}
+            guests={guests}
+            userProfile={userProfile}
+            showToast={showToast}
           />
         )}
       </AnimatePresence>

@@ -27,6 +27,7 @@ import ChangePasswordModal from './components/ChangePasswordModal';
 import SubmitWorkReportModal from './components/SubmitWorkReportModal';
 import WorkReportsModal from './components/WorkReportsModal';
 import JournalistDashboard from './components/JournalistDashboard';
+import PhonebookModal from './components/PhonebookModal';
 import { 
   Tv, 
   LogIn, 
@@ -60,7 +61,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
-  ChevronsRight
+  ChevronsRight,
+  BookOpen
 } from 'lucide-react';
 
 export default function App() {
@@ -77,6 +79,7 @@ export default function App() {
   const [isSubmitWorkReportOpen, setIsSubmitWorkReportOpen] = useState(false);
   const [isWorkReportsOpen, setIsWorkReportsOpen] = useState(false);
   const [hasSubmittedToday, setHasSubmittedToday] = useState(false);
+  const [isPhonebookOpen, setIsPhonebookOpen] = useState(false);
 
   // Guests data and grid states
   const [guests, setGuests] = useState<Guest[]>([]);
@@ -592,6 +595,7 @@ export default function App() {
         timeStr={timeStr}
         dateStr={dateStr}
         showToast={showToast}
+        guests={guests}
       />
     );
   }
@@ -738,13 +742,23 @@ export default function App() {
               )}
 
               {(userProfile.role === 'admin' || userProfile.role === 'editor' || userProfile.role === 'viewer') && (
-                <button
-                  onClick={() => setIsWorkReportsOpen(true)}
-                  className="w-full text-center py-1.5 mb-1.5 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-[10px] font-mono font-bold uppercase tracking-widest rounded transition-all cursor-pointer flex items-center justify-center gap-1.5 hover:opacity-90 active:scale-95"
-                >
-                  <FileText className="w-3.5 h-3.5 text-indigo-500" />
-                  Radni listovi
-                </button>
+                <>
+                  <button
+                    onClick={() => setIsWorkReportsOpen(true)}
+                    className="w-full text-center py-1.5 mb-1.5 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-[10px] font-mono font-bold uppercase tracking-widest rounded transition-all cursor-pointer flex items-center justify-center gap-1.5 hover:opacity-90 active:scale-95"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-indigo-500" />
+                    Radni listovi
+                  </button>
+
+                  <button
+                    onClick={() => setIsPhonebookOpen(true)}
+                    className="w-full text-center py-1.5 mb-1.5 bg-red-600 hover:bg-red-700 text-white text-[10px] font-mono font-bold uppercase tracking-widest rounded transition-all cursor-pointer flex items-center justify-center gap-1.5 hover:opacity-95 active:scale-95 shadow-xs"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    Imenik Gostiju
+                  </button>
+                </>
               )}
 
               {currentUser && !currentUser.isPredefinedAdmin && (
@@ -1641,6 +1655,18 @@ export default function App() {
             isOpen={isWorkReportsOpen}
             onClose={() => setIsWorkReportsOpen(false)}
             db={db}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isPhonebookOpen && currentUser && (
+          <PhonebookModal
+            isOpen={isPhonebookOpen}
+            onClose={() => setIsPhonebookOpen(false)}
+            guests={guests}
+            userProfile={userProfile}
+            showToast={showToast}
           />
         )}
       </AnimatePresence>
