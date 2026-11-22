@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { db, auth, firebaseConfig, OperationType, handleFirestoreError } from '../firebase';
 import { collection, onSnapshot, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { getAuth, createUserWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
 import { UserProfile, SHOWS, ShowId, UserRole } from '../types';
-import { Plus, Trash2, Edit3, ShieldAlert, Key, UserPlus, X, Check, Eye, EyeOff, RotateCcw, Send } from 'lucide-react';
+import { Plus, Trash2, Edit3, ShieldAlert, Key, UserPlus, X, Check, Eye, EyeOff, RotateCcw, Send, Search } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 interface EditorManagementProps {
@@ -31,6 +31,40 @@ export default function EditorManagement({ onClose }: EditorManagementProps) {
   // Custom confirmation / alert states to bypass iframe-blocking window.confirm/alert
   const [deleteConfirmUser, setDeleteConfirmUser] = useState<UserProfile | null>(null);
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const filteredUsers = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return users;
+    return users.filter((user) => {
+      const roleLabel =
+        user.role === 'admin'
+          ? 'superurednik admin'
+          : user.role === 'viewer'
+          ? 'gledalac viewer'
+          : user.role === 'journalist'
+          ? 'novinar journalist'
+          : 'urednik editor';
+
+      const showNames: string[] = [];
+      if (user.role === 'admin' || user.assignedShow === 'all') {
+        showNames.push('sve emisije');
+      } else if (user.assignedShows && Array.isArray(user.assignedShows) && user.assignedShows.length > 0) {
+        user.assignedShows.forEach((id) => {
+          if (SHOWS[id]) showNames.push(SHOWS[id].name.toLowerCase());
+        });
+      } else if (user.assignedShow && SHOWS[user.assignedShow as ShowId]) {
+        showNames.push(SHOWS[user.assignedShow as ShowId].name.toLowerCase());
+      }
+
+      return (
+        user.displayName.toLowerCase().includes(q) ||
+        user.email.toLowerCase().includes(q) ||
+        roleLabel.includes(q) ||
+        showNames.some((name) => name.includes(q))
+      );
+    });
+  }, [users, searchQuery]);
 
   // Subscribe to users collection
   useEffect(() => {
@@ -291,7 +325,7 @@ export default function EditorManagement({ onClose }: EditorManagementProps) {
           <div className="flex-1 space-y-4 text-left">
             <div className="flex items-center justify-between mb-2">
               <span className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">
-                Aktivni Urednici ({users.length})
+                Aktivni Urednici ({searchQuery.trim() ? `${filteredUsers.length} / ${users.length}` : users.length})
               </span>
               
               {isEditing !== 'new' && (
@@ -305,13 +339,48 @@ export default function EditorManagement({ onClose }: EditorManagementProps) {
               )}
             </div>
 
+            {/* Search bar for editors */}
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-400 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Pretraži urednike po imenu, emailu, ulozi ili emisiji..."
+                className="w-full pl-9 pr-8 py-2 bg-zinc-50/70 dark:bg-zinc-950/40 border border-zinc-200 dark:border-zinc-800 rounded text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  title="Obriši pretragu"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 rounded cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
             {loading ? (
               <div className="p-10 text-center text-zinc-400 text-xs font-semibold animate-pulse">
                 Učitavanje spiska privilegovanih korisnika...
               </div>
+            ) : filteredUsers.length === 0 ? (
+              <div className="p-8 text-center border border-zinc-200 dark:border-zinc-800 rounded bg-zinc-50/20 dark:bg-zinc-900/20 space-y-2">
+                <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+                  Nema pronađenih urednika za "{searchQuery}".
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="text-[10px] font-mono font-bold uppercase tracking-wider text-red-600 dark:text-red-400 hover:underline cursor-pointer"
+                >
+                  Prikaži sve urednike
+                </button>
+              </div>
             ) : (
               <div className="border border-zinc-200 dark:border-zinc-800 rounded divide-y divide-zinc-200 dark:divide-zinc-800 overflow-hidden bg-zinc-50/20 dark:bg-zinc-900/20">
-                {users.map((user) => {
+                {filteredUsers.map((user) => {
                   const showCfg = user.assignedShow !== 'all' ? SHOWS[user.assignedShow as ShowId] : null;
                   return (
                     <div 

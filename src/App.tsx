@@ -139,21 +139,13 @@ export default function App() {
   useEffect(() => {
     let unsubscribeProfile: (() => void) | null = null;
     
+    // Remove any legacy predefined admin session if present
+    localStorage.removeItem('predefined_admin_session');
+
     // Check if there is an active custom localStorage session
-    const cachedAdmin = localStorage.getItem('predefined_admin_session');
     const cachedEditor = localStorage.getItem('editor_session');
     
-    if (cachedAdmin) {
-      try {
-        const adminProfile = JSON.parse(cachedAdmin) as UserProfile;
-        setCurrentUser({ uid: 'admin_predefined', email: adminProfile.email, isPredefinedAdmin: true });
-        setUserProfile(adminProfile);
-        setAuthLoading(false);
-        return;
-      } catch (e) {
-        localStorage.removeItem('predefined_admin_session');
-      }
-    } else if (cachedEditor) {
+    if (cachedEditor) {
       try {
         const editorProfile = JSON.parse(cachedEditor) as UserProfile;
         setCurrentUser({ uid: editorProfile.uid, email: editorProfile.email });
@@ -294,7 +286,6 @@ export default function App() {
 
   // Log out helper
   const handleLogout = async () => {
-    localStorage.removeItem('predefined_admin_session');
     localStorage.removeItem('editor_session');
     await signOut(auth);
     setCurrentUser(null);
@@ -573,11 +564,7 @@ export default function App() {
             onClose={() => {}}
             onAuthSuccess={(profile) => {
               setUserProfile(profile);
-              if (profile.uid === 'admin_predefined') {
-                setCurrentUser({ uid: 'admin_predefined', email: profile.email, isPredefinedAdmin: true });
-              } else {
-                setCurrentUser({ uid: profile.uid, email: profile.email });
-              }
+              setCurrentUser({ uid: profile.uid, email: profile.email });
             }}
             isForceAuth={true}
           />
@@ -761,7 +748,7 @@ export default function App() {
                 </>
               )}
 
-              {currentUser && !currentUser.isPredefinedAdmin && (
+              {currentUser && (
                 <button
                   onClick={() => setIsChangePasswordOpen(true)}
                   className="w-full text-center py-1.5 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-805 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 text-[10px] font-mono font-bold uppercase tracking-widest rounded transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 border border-zinc-200 dark:border-zinc-800/60"
@@ -1625,7 +1612,7 @@ export default function App() {
       </AnimatePresence>
 
       <AnimatePresence>
-        {isChangePasswordOpen && currentUser && !currentUser.isPredefinedAdmin && (
+        {isChangePasswordOpen && currentUser && (
           <ChangePasswordModal
             isOpen={isChangePasswordOpen}
             onClose={() => setIsChangePasswordOpen(false)}

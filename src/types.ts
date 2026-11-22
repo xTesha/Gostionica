@@ -11,7 +11,10 @@ export enum ShowId {
   NEPRIJATELJ_VREBA = "neprijatelj_vreba",
   POLITICKI_OKVIR = "politicki_okvir",
   PARALELA = "paralela",
-  STAV = "stav"
+  STAV = "stav",
+  INFO_PLENUM = "info_plenum",
+  INFO_POPODNE = "info_popodne",
+  INFO_HRONIKA = "info_hronika"
 }
 
 export interface ShowConfig {
@@ -155,6 +158,36 @@ export const SHOWS: Record<ShowId, ShowConfig> = {
     textClass: "text-lime-700 dark:text-lime-300",
     borderClass: "border-lime-100 dark:border-lime-900/50",
     badgeClass: "bg-lime-100 text-lime-800 dark:bg-lime-900/60 dark:text-lime-200"
+  },
+  [ShowId.INFO_PLENUM]: {
+    id: ShowId.INFO_PLENUM,
+    name: "Info plenum",
+    description: "Plenumski razgovori, debate i aktuelne teme",
+    color: "cyan",
+    bgClass: "bg-cyan-50/50 dark:bg-cyan-950/20",
+    textClass: "text-cyan-700 dark:text-cyan-300",
+    borderClass: "border-cyan-100 dark:border-cyan-900/50",
+    badgeClass: "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/60 dark:text-cyan-200"
+  },
+  [ShowId.INFO_POPODNE]: {
+    id: ShowId.INFO_POPODNE,
+    name: "Info popodne",
+    description: "Popodnevni informativni program i razgovori sa gostima",
+    color: "green",
+    bgClass: "bg-green-50/50 dark:bg-green-950/20",
+    textClass: "text-green-700 dark:text-green-300",
+    borderClass: "border-green-100 dark:border-green-900/50",
+    badgeClass: "bg-green-100 text-green-800 dark:bg-green-900/60 dark:text-green-200"
+  },
+  [ShowId.INFO_HRONIKA]: {
+    id: ShowId.INFO_HRONIKA,
+    name: "Info hronika",
+    description: "Hronika dana, izveštaji i pregled najvažnijih događaja",
+    color: "pink",
+    bgClass: "bg-pink-50/50 dark:bg-pink-950/20",
+    textClass: "text-pink-700 dark:text-pink-300",
+    borderClass: "border-pink-100 dark:border-pink-900/50",
+    badgeClass: "bg-pink-100 text-pink-800 dark:bg-pink-900/60 dark:text-pink-200"
   }
 };
 
