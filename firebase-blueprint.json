@@ -8,11 +8,30 @@
         "uid": { "type": "string" },
         "email": { "type": "string" },
         "displayName": { "type": "string" },
-        "role": { "type": "string", "enum": ["admin", "editor", "viewer"] },
-        "assignedShow": { "type": "string", "enum": ["all", "budilnik", "prve_info", "info_jutro", "info_dan", "bez_garda", "da_se_ne_lazemo", "tajne_svetog_pisma", "rat_uzivo", "otvoreni_studio", "neprijatelj_vreba", "politicki_okvir", "paralela", "stav", "info_plenum", "info_popodne", "info_hronika"] },
+        "role": { "type": "string", "enum": ["admin", "editor", "viewer", "journalist"] },
+        "assignedShow": { "type": "string" },
         "createdAt": { "type": "string" }
       },
       "required": ["uid", "email", "displayName", "role", "assignedShow", "createdAt"]
+    },
+    "Show": {
+      "title": "Show",
+      "description": "A TV show configuration managed by administrators.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "color": { "type": "string" },
+        "bgClass": { "type": "string" },
+        "textClass": { "type": "string" },
+        "borderClass": { "type": "string" },
+        "badgeClass": { "type": "string" },
+        "order": { "type": "number" },
+        "isArchived": { "type": "boolean" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "name", "color", "bgClass", "textClass", "borderClass", "badgeClass"]
     },
     "Guest": {
       "title": "Guest",
@@ -30,7 +49,7 @@
         "makeupStatus": { "type": "string", "enum": ["da", "ne"] },
         "transportStatus": { "type": "string", "enum": ["da", "ne"] },
         "transportDetails": { "type": "string" },
-        "showId": { "type": "string", "enum": ["budilnik", "prve_info", "info_jutro", "info_dan", "bez_garda", "da_se_ne_lazemo", "tajne_svetog_pisma", "rat_uzivo", "otvoreni_studio", "neprijatelj_vreba", "politicki_okvir", "paralela", "stav", "info_plenum", "info_popodne", "info_hronika"] },
+        "showId": { "type": "string" },
         "createdByUid": { "type": "string" },
         "createdByEmail": { "type": "string" },
         "createdByName": { "type": "string" },
@@ -47,6 +66,10 @@
     "/users/{userId}": {
       "schema": "UserProfile",
       "description": "User configuration profiles."
+    },
+    "/shows/{showId}": {
+      "schema": "Show",
+      "description": "Dynamic TV shows managed by admins."
     },
     "/guests/{guestId}": {
       "schema": "Guest",

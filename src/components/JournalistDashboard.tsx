@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { collection, query, where, onSnapshot, orderBy, doc, deleteDoc } from 'firebase/firestore';
 import { db } from '../firebase';
-import { UserProfile, WorkReport, Guest } from '../types';
+import { UserProfile, WorkReport, Guest, ShowConfig } from '../types';
 import { 
   FileText, 
   CheckCircle, 
@@ -30,6 +30,7 @@ interface JournalistDashboardProps {
   dateStr: string;
   showToast: (message: string, type: 'success' | 'error') => void;
   guests: Guest[];
+  showsMap?: Record<string, ShowConfig>;
 }
 
 export default function JournalistDashboard({
@@ -39,7 +40,8 @@ export default function JournalistDashboard({
   timeStr,
   dateStr,
   showToast,
-  guests
+  guests,
+  showsMap
 }: JournalistDashboardProps) {
   const [isSubmitOpen, setIsSubmitOpen] = useState(false);
   const [isPasswordOpen, setIsPasswordOpen] = useState(false);
@@ -188,9 +190,9 @@ export default function JournalistDashboard({
 
                 <button
                   onClick={() => setIsPasswordOpen(true)}
-                  className="w-full py-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-750 text-zinc-700 dark:text-zinc-350 text-[10px] font-mono font-bold uppercase tracking-widest rounded transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 border border-zinc-200 dark:border-zinc-850"
+                  className="w-full py-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-100 text-[10px] font-mono font-bold uppercase tracking-widest rounded transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 border border-zinc-200 dark:border-zinc-700"
                 >
-                  <Key className="w-3.5 h-3.5 text-zinc-400" />
+                  <Key className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
                   Promeni lozinku
                 </button>
               </div>
@@ -326,6 +328,7 @@ export default function JournalistDashboard({
             guests={guests}
             userProfile={userProfile}
             showToast={showToast}
+            showsMap={showsMap}
           />
         )}
       </AnimatePresence>

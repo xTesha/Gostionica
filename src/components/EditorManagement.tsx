@@ -3,15 +3,18 @@ import { db, auth, firebaseConfig, OperationType, handleFirestoreError } from '.
 import { collection, onSnapshot, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { getAuth, createUserWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
-import { UserProfile, SHOWS, ShowId, UserRole } from '../types';
+import { UserProfile, SHOWS, ShowId, ShowConfig, UserRole } from '../types';
 import { Plus, Trash2, Edit3, ShieldAlert, Key, UserPlus, X, Check, Eye, EyeOff, RotateCcw, Send, Search } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 interface EditorManagementProps {
   onClose: () => void;
+  shows?: ShowConfig[];
+  showsMap?: Record<string, ShowConfig>;
 }
 
-export default function EditorManagement({ onClose }: EditorManagementProps) {
+export default function EditorManagement({ onClose, shows, showsMap = SHOWS }: EditorManagementProps) {
+  const showsList = useMemo(() => shows || Object.values(showsMap), [shows, showsMap]);
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -23,8 +26,8 @@ export default function EditorManagement({ onClose }: EditorManagementProps) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [displayName, setDisplayName] = useState('');
-  const [assignedShow, setAssignedShow] = useState<ShowId | 'all'>(ShowId.PRVE_INFO);
-  const [assignedShows, setAssignedShows] = useState<ShowId[]>([]);
+  const [assignedShow, setAssignedShow] = useState<string>(ShowId.PRVE_INFO);
+  const [assignedShows, setAssignedShows] = useState<string[]>([]);
   const [role, setRole] = useState<UserRole>('editor');
   const [actionLoading, setActionLoading] = useState(false);
 
@@ -51,10 +54,10 @@ export default function EditorManagement({ onClose }: EditorManagementProps) {
         showNames.push('sve emisije');
       } else if (user.assignedShows && Array.isArray(user.assignedShows) && user.assignedShows.length > 0) {
         user.assignedShows.forEach((id) => {
-          if (SHOWS[id]) showNames.push(SHOWS[id].name.toLowerCase());
+          if (showsMap[id]) showNames.push(showsMap[id].name.toLowerCase());
         });
-      } else if (user.assignedShow && SHOWS[user.assignedShow as ShowId]) {
-        showNames.push(SHOWS[user.assignedShow as ShowId].name.toLowerCase());
+      } else if (user.assignedShow && showsMap[user.assignedShow]) {
+        showNames.push(showsMap[user.assignedShow].name.toLowerCase());
       }
 
       return (
@@ -64,7 +67,7 @@ export default function EditorManagement({ onClose }: EditorManagementProps) {
         showNames.some((name) => name.includes(q))
       );
     });
-  }, [users, searchQuery]);
+  }, [users, searchQuery, showsMap]);
 
   // Subscribe to users collection
   useEffect(() => {
@@ -100,7 +103,7 @@ export default function EditorManagement({ onClose }: EditorManagementProps) {
     if (user.assignedShows && Array.isArray(user.assignedShows)) {
       setAssignedShows(user.assignedShows);
     } else {
-      setAssignedShows(user.assignedShow && user.assignedShow !== 'all' ? [user.assignedShow as ShowId] : [ShowId.PRVE_INFO]);
+      setAssignedShows(user.assignedShow && user.assignedShow !== 'all' ? [user.assignedShow] : [showsList[0]?.id || ShowId.PRVE_INFO]);
     }
     setRole(user.role);
     setPassword('');
@@ -176,8 +179,8 @@ export default function EditorManagement({ onClose }: EditorManagementProps) {
           email: email.trim().toLowerCase(),
           displayName: displayName.trim(),
           role,
-          assignedShow: (role === 'admin' || role === 'viewer' || role === 'journalist') ? 'all' : (assignedShows[0] || ShowId.PRVE_INFO),
-          assignedShows: (role === 'admin' || role === 'viewer' || role === 'journalist') ? Object.values(ShowId) : assignedShows,
+          assignedShow: (role === 'admin' || role === 'viewer' || role === 'journalist') ? 'all' : (assignedShows[0] || showsList[0]?.id || ShowId.PRVE_INFO),
+          assignedShows: (role === 'admin' || role === 'viewer' || role === 'journalist') ? showsList.map(s => s.id) : assignedShows,
           password,
           createdAt: new Date().toISOString()
         };
@@ -201,8 +204,8 @@ export default function EditorManagement({ onClose }: EditorManagementProps) {
           ...existingUser,
           displayName: displayName.trim(),
           role,
-          assignedShow: (role === 'admin' || role === 'viewer' || role === 'journalist') ? 'all' : (assignedShows[0] || ShowId.PRVE_INFO),
-          assignedShows: (role === 'admin' || role === 'viewer' || role === 'journalist') ? Object.values(ShowId) : assignedShows,
+          assignedShow: (role === 'admin' || role === 'viewer' || role === 'journalist') ? 'all' : (assignedShows[0] || showsList[0]?.id || ShowId.PRVE_INFO),
+          assignedShows: (role === 'admin' || role === 'viewer' || role === 'journalist') ? showsList.map(s => s.id) : assignedShows,
         };
 
         try {
@@ -381,7 +384,7 @@ export default function EditorManagement({ onClose }: EditorManagementProps) {
             ) : (
               <div className="border border-zinc-200 dark:border-zinc-800 rounded divide-y divide-zinc-200 dark:divide-zinc-800 overflow-hidden bg-zinc-50/20 dark:bg-zinc-900/20">
                 {filteredUsers.map((user) => {
-                  const showCfg = user.assignedShow !== 'all' ? SHOWS[user.assignedShow as ShowId] : null;
+                  const showCfg = user.assignedShow !== 'all' ? showsMap[user.assignedShow] : null;
                   return (
                     <div 
                       key={user.uid}
@@ -423,11 +426,17 @@ export default function EditorManagement({ onClose }: EditorManagementProps) {
                             </span>
                           ) : user.assignedShows && Array.isArray(user.assignedShows) && user.assignedShows.length > 0 ? (
                             user.assignedShows.map((showId) => {
-                              const showCfg = SHOWS[showId];
-                              if (!showCfg) return null;
+                              const sCfg = showsMap[showId];
+                              if (!sCfg) {
+                                return (
+                                  <span key={showId} className="text-[9px] font-bold px-1.5 py-0.5 select-none rounded bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                                    {showId}
+                                  </span>
+                                );
+                              }
                               return (
-                                <span key={showId} className={`text-[9px] font-bold px-1.5 py-0.5 select-none rounded ${showCfg.badgeClass}`}>
-                                  {showCfg.name}
+                                <span key={showId} className={`text-[9px] font-bold px-1.5 py-0.5 select-none rounded ${sCfg.badgeClass}`}>
+                                  {sCfg.name}
                                 </span>
                               );
                             })
@@ -457,7 +466,7 @@ export default function EditorManagement({ onClose }: EditorManagementProps) {
                           <button
                             onClick={() => handleDeleteUser(user)}
                             title="Obriši urednika"
-                            className="p-1 px-1.5 border border-zinc-200 dark:border-zinc-800 hover:border-red-400 text-zinc-450 hover:text-red-600 dark:hover:text-red-400 rounded transition-colors cursor-pointer"
+                            className="p-1 px-1.5 border border-zinc-200 dark:border-zinc-800 hover:border-red-400 text-zinc-400 hover:text-red-600 dark:hover:text-red-400 rounded transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -562,7 +571,7 @@ export default function EditorManagement({ onClose }: EditorManagementProps) {
                     <select
                       value={role}
                       onChange={(e) => setRole(e.target.value as UserRole)}
-                      className="w-full px-2 py-1.5 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-770 text-zinc-900 dark:text-white rounded text-xs focus:outline-none focus:ring-1 focus:ring-zinc-950"
+                      className="w-full px-2 py-1.5 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-white rounded text-xs focus:outline-none focus:ring-1 focus:ring-zinc-950"
                     >
                       <option value="editor">Urednik (Uobičajen)</option>
                       <option value="viewer">Gledalac (Samo pregled i pretraga)</option>
@@ -577,25 +586,25 @@ export default function EditorManagement({ onClose }: EditorManagementProps) {
                       Dodeljene Emisije (Sektor rada)
                     </label>
                     {role === 'admin' ? (
-                      <div className="p-3 bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-850 text-zinc-650 dark:text-zinc-400 rounded text-xs select-none">
+                      <div className="p-3 bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 rounded text-xs select-none">
                         ✨ <span className="font-semibold text-zinc-800 dark:text-zinc-200">Sve emisije</span> su predefinisano dodeljene za administrativnu ulogu.
                       </div>
                     ) : role === 'viewer' ? (
-                      <div className="p-3 bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-850 text-sky-750 dark:text-sky-400 rounded text-xs select-none">
-                        👁️ <span className="font-semibold text-sky-850 dark:text-sky-300">Sve emisije (Samo pregled)</span> su dostupne za ulogu gledaoca.
+                      <div className="p-3 bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-800 text-sky-700 dark:text-sky-400 rounded text-xs select-none">
+                        👁️ <span className="font-semibold text-sky-800 dark:text-sky-300">Sve emisije (Samo pregled)</span> su dostupne za ulogu gledaoca.
                       </div>
                     ) : role === 'journalist' ? (
-                      <div className="p-3 bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-850 text-indigo-750 dark:text-indigo-400 rounded text-xs select-none">
-                        📝 <span className="font-semibold text-indigo-850 dark:text-indigo-300">Radni listovi</span> su isključiva namena novinarske uloge.
+                      <div className="p-3 bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-800 text-indigo-700 dark:text-indigo-400 rounded text-xs select-none">
+                        📝 <span className="font-semibold text-indigo-800 dark:text-indigo-300">Radni listovi</span> su isključiva namena novinarske uloge.
                       </div>
                     ) : (
-                      <div className="p-2 border border-zinc-200 dark:border-zinc-750 bg-white dark:bg-zinc-950/30 rounded max-h-[160px] overflow-y-auto space-y-1">
-                        {Object.values(SHOWS).map((show) => {
+                      <div className="p-2 border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950/30 rounded max-h-[160px] overflow-y-auto space-y-1">
+                        {showsList.map((show) => {
                           const isChecked = assignedShows.includes(show.id);
                           return (
                             <label
                               key={show.id}
-                              className="flex items-center gap-2 p-1 px-1.5 rounded-md hover:bg-zinc-50 dark:hover:bg-zinc-850 cursor-pointer select-none text-[11px] font-medium transition-colors"
+                              className="flex items-center gap-2 p-1 px-1.5 rounded-md hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer select-none text-[11px] font-medium transition-colors"
                             >
                               <input
                                 type="checkbox"

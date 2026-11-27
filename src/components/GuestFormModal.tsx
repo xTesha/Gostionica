@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'motion/react';
-import { Guest, ShowId, SHOWS, UserProfile, GuestConfirmationStatus } from '../types';
+import { Guest, ShowId, ShowConfig, SHOWS, UserProfile, GuestConfirmationStatus } from '../types';
 import { X, Calendar, Clock, User, Briefcase, Phone, BookOpen, FileText, CheckCircle, HelpCircle, XCircle, Search, Sparkles, Car, MapPin } from 'lucide-react';
 
 interface GuestFormModalProps {
@@ -10,6 +10,8 @@ interface GuestFormModalProps {
   guest: Guest | null;
   userProfile: UserProfile;
   guests?: Guest[];
+  shows?: ShowConfig[];
+  showsMap?: Record<string, ShowConfig>;
 }
 
 const PREDEFINED_GUESTS = [
@@ -123,7 +125,8 @@ const PREDEFINED_GUESTS = [
   { fullName: "Željko Šajn", occupation: "novinar", contactPhone: "", topic: "" }
 ];
 
-export default function GuestFormModal({ isOpen, onClose, onSave, guest, userProfile, guests = [] }: GuestFormModalProps) {
+export default function GuestFormModal({ isOpen, onClose, onSave, guest, userProfile, guests = [], shows, showsMap = SHOWS }: GuestFormModalProps) {
+  const showsList = useMemo(() => shows || Object.values(showsMap), [shows, showsMap]);
   const [fullName, setFullName] = useState('');
   const [occupation, setOccupation] = useState('');
   const [topic, setTopic] = useState('');
@@ -217,7 +220,7 @@ export default function GuestFormModal({ isOpen, onClose, onSave, guest, userPro
   const [contactPhone, setContactPhone] = useState('');
   const [notes, setNotes] = useState('');
   const [status, setStatus] = useState<GuestConfirmationStatus>('predlozen');
-  const [showId, setShowId] = useState<ShowId>(ShowId.PRVE_INFO);
+  const [showId, setShowId] = useState<string>(ShowId.PRVE_INFO);
   const [makeupStatus, setMakeupStatus] = useState<'da' | 'ne'>('ne');
   const [transportStatus, setTransportStatus] = useState<'da' | 'ne'>('ne');
   const [transportDetails, setTransportDetails] = useState('');
@@ -256,18 +259,21 @@ export default function GuestFormModal({ isOpen, onClose, onSave, guest, userPro
       setTransportDetails('');
       
       // Select first eligible show
+      const firstAvailable = showsList[0]?.id || ShowId.PRVE_INFO;
       if (userProfile.role === 'admin' || userProfile.assignedShow === 'all') {
-        setShowId(ShowId.PRVE_INFO);
+        const preferred = showsList.find(s => s.id === ShowId.PRVE_INFO)?.id || firstAvailable;
+        setShowId(preferred);
       } else if (userProfile.assignedShows && Array.isArray(userProfile.assignedShows) && userProfile.assignedShows.length > 0) {
-        setShowId(userProfile.assignedShows[0]);
+        const validAssigned = userProfile.assignedShows.find(id => showsList.some(s => s.id === id));
+        setShowId(validAssigned || userProfile.assignedShows[0]);
       } else if (userProfile.assignedShow) {
         setShowId(userProfile.assignedShow);
       } else {
-        setShowId(ShowId.PRVE_INFO);
+        setShowId(firstAvailable);
       }
     }
     setValidationError('');
-  }, [guest, isOpen, userProfile]);
+  }, [guest, isOpen, userProfile, showsList]);
 
   if (!isOpen) return null;
 
@@ -311,7 +317,7 @@ export default function GuestFormModal({ isOpen, onClose, onSave, guest, userPro
       });
 
       if (conflict) {
-        const conflictShowName = SHOWS[conflict.showId]?.name || conflict.showId;
+        const conflictShowName = showsMap[conflict.showId]?.name || conflict.showId;
         const formattedConflictDate = new Date(conflict.appointmentDate).toLocaleDateString('sr-RS');
         setValidationError(
           `Gost "${conflict.fullName}" je već upisan dana ${formattedConflictDate} u emisiji "${conflictShowName}". Nije dozvoljeno zakazati gosta na taj dan, kao ni dan pre ili dan posle tog gostovanja.`
@@ -360,17 +366,36 @@ export default function GuestFormModal({ isOpen, onClose, onSave, guest, userPro
 
   // Determine which shows this user can manage
   const eligibleShows = useMemo(() => {
+    let base: ShowConfig[] = [];
     if (userProfile.role === 'admin' || userProfile.assignedShow === 'all') {
-      return Object.values(SHOWS);
+      base = [...showsList];
+    } else if (userProfile.assignedShows && Array.isArray(userProfile.assignedShows) && userProfile.assignedShows.length > 0) {
+      base = showsList.filter(show => userProfile.assignedShows?.includes(show.id));
+    } else if (userProfile.assignedShow) {
+      base = showsList.filter(show => show.id === userProfile.assignedShow);
     }
-    if (userProfile.assignedShows && Array.isArray(userProfile.assignedShows) && userProfile.assignedShows.length > 0) {
-      return Object.values(SHOWS).filter(show => userProfile.assignedShows?.includes(show.id));
+
+    // If editing a guest whose show was archived, keep that show in the select options
+    if (guest && guest.showId && !base.some(s => s.id === guest.showId)) {
+      const archivedShow = showsMap[guest.showId];
+      if (archivedShow) {
+        base.push(archivedShow);
+      } else {
+        base.push({
+          id: guest.showId,
+          name: guest.showId,
+          description: '',
+          color: 'slate',
+          bgClass: 'bg-slate-50/50 dark:bg-slate-900/20',
+          textClass: 'text-slate-700 dark:text-slate-300',
+          borderClass: 'border-slate-100 dark:border-slate-800',
+          badgeClass: 'bg-slate-100 text-slate-800 dark:bg-slate-800/60 dark:text-slate-200'
+        });
+      }
     }
-    if (userProfile.assignedShow) {
-      return Object.values(SHOWS).filter(show => show.id === userProfile.assignedShow);
-    }
-    return [];
-  }, [userProfile]);
+
+    return base;
+  }, [userProfile, showsList, showsMap, guest]);
 
   const canChooseAnyShow = userProfile.role === 'admin' || userProfile.assignedShow === 'all';
 
@@ -391,7 +416,7 @@ export default function GuestFormModal({ isOpen, onClose, onSave, guest, userPro
               {guest ? 'Izmeni detalje gosta' : 'Upiši novog gosta'}
             </h3>
             <p className="text-[10px] uppercase font-bold text-zinc-400 dark:text-zinc-500 mt-1 tracking-widest">
-              {guest ? `Izmena unosa za emisiju ${SHOWS[guest.showId].name}` : 'Kreirajte novu zabeležbu u rasporedu'}
+              {guest ? `Izmena unosa za emisiju ${showsMap[guest.showId]?.name || guest.showId}` : 'Kreirajte novu zabeležbu u rasporedu'}
             </p>
           </div>
           <button
@@ -419,7 +444,7 @@ export default function GuestFormModal({ isOpen, onClose, onSave, guest, userPro
               </label>
               <select
                 value={showId}
-                onChange={(e) => setShowId(e.target.value as ShowId)}
+                onChange={(e) => setShowId(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer text-xs font-semibold"
                 disabled={eligibleShows.length <= 1}
               >

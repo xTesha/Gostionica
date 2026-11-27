@@ -19,7 +19,7 @@ import {
   Save,
   ChevronLeft
 } from 'lucide-react';
-import { Guest, ShowId, SHOWS, UserProfile } from '../types';
+import { Guest, ShowId, ShowConfig, SHOWS, UserProfile } from '../types';
 import { db } from '../firebase';
 import { doc, updateDoc, setDoc } from 'firebase/firestore';
 
@@ -29,6 +29,7 @@ interface PhonebookModalProps {
   guests: Guest[];
   userProfile?: UserProfile | null;
   showToast: (message: string, type: 'success' | 'error') => void;
+  showsMap?: Record<string, ShowConfig>;
 }
 
 interface Contact {
@@ -47,7 +48,8 @@ export default function PhonebookModal({
   onClose, 
   guests, 
   userProfile, 
-  showToast 
+  showToast,
+  showsMap = SHOWS
 }: PhonebookModalProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedLetter, setSelectedLetter] = useState<string | null>(null);
@@ -107,8 +109,8 @@ export default function PhonebookModal({
       // Collect unique shows
       const showsSet = new Set<string>();
       sortedEntries.forEach(g => {
-        if (g.showId && SHOWS[g.showId]) {
-          showsSet.add(SHOWS[g.showId].name);
+        if (g.showId) {
+          showsSet.add(showsMap[g.showId]?.name || g.showId);
         }
       });
 
@@ -124,7 +126,7 @@ export default function PhonebookModal({
 
     // Sort contacts alphabetically
     return contactList.sort((a, b) => a.fullName.localeCompare(b.fullName, 'sr-RS'));
-  }, [guests]);
+  }, [guests, showsMap]);
 
   // Extract all available starting letters for letters filter
   const availableLetters = useMemo(() => {
@@ -248,7 +250,7 @@ export default function PhonebookModal({
           appointmentTime: '00:00',
           topic: 'Dodat direktno u imenik',
           status: 'potvrdjen',
-          showId: ShowId.BUDILNIK,
+          showId: Object.keys(showsMap)[0] || ShowId.BUDILNIK,
           createdByUid: userProfile?.uid || '',
           createdByEmail: userProfile?.email || '',
           createdByName: userProfile?.displayName || 'Administrator',

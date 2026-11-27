@@ -1,11 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   collection, 
   onSnapshot, 
   doc, 
+  getDoc,
   setDoc, 
   deleteDoc, 
+  writeBatch,
   query, 
   orderBy 
 } from 'firebase/firestore';
@@ -13,6 +15,7 @@ import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { auth, db, OperationType, handleFirestoreError } from './firebase';
 import { 
   ShowId, 
+  ShowConfig,
   SHOWS, 
   UserProfile, 
   Guest, 
@@ -23,6 +26,7 @@ import AuthModal from './components/AuthModal';
 import GuestFormModal from './components/GuestFormModal';
 import StatsSection from './components/StatsSection';
 import EditorManagement from './components/EditorManagement';
+import ShowManagementModal from './components/ShowManagementModal';
 import ChangePasswordModal from './components/ChangePasswordModal';
 import SubmitWorkReportModal from './components/SubmitWorkReportModal';
 import WorkReportsModal from './components/WorkReportsModal';
@@ -71,6 +75,7 @@ export default function App() {
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isEditorMgmtOpen, setIsEditorMgmtOpen] = useState(false);
+  const [isShowMgmtOpen, setIsShowMgmtOpen] = useState(false);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
@@ -81,6 +86,17 @@ export default function App() {
   const [hasSubmittedToday, setHasSubmittedToday] = useState(false);
   const [isPhonebookOpen, setIsPhonebookOpen] = useState(false);
 
+  // Dynamic shows state (defaults to static SHOWS until Firestore syncs)
+  const [allShows, setAllShows] = useState<ShowConfig[]>(() => Object.values(SHOWS));
+  const activeShows = useMemo(() => allShows.filter((s) => !s.isArchived), [allShows]);
+  const showsMap = useMemo(() => {
+    const map: Record<string, ShowConfig> = {};
+    allShows.forEach((s) => {
+      map[s.id] = s;
+    });
+    return map;
+  }, [allShows]);
+
   // Guests data and grid states
   const [guests, setGuests] = useState<Guest[]>([]);
   const [guestsLoading, setGuestsLoading] = useState(true);
@@ -90,7 +106,7 @@ export default function App() {
 
   // Filters state
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedShowFilter, setSelectedShowFilter] = useState<ShowId | 'all'>('all');
+  const [selectedShowFilter, setSelectedShowFilter] = useState<string>('all');
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<GuestConfirmationStatus | 'all'>('all');
   const [timeFilter, setTimeFilter] = useState<'all' | 'today' | 'tomorrow' | 'week'>('all');
 
@@ -284,6 +300,64 @@ export default function App() {
     return () => unsubscribe();
   }, [currentUser]);
 
+  // Subscribe to dynamic shows in Firestore (and seed defaults once if empty)
+  useEffect(() => {
+    if (!currentUser) {
+      setAllShows(Object.values(SHOWS));
+      return;
+    }
+
+    let seedingAttempted = false;
+    const showsCol = collection(db, 'shows');
+
+    const unsubscribe = onSnapshot(showsCol, async (snapshot) => {
+      if (snapshot.empty) {
+        setAllShows(Object.values(SHOWS));
+        if (!seedingAttempted) {
+          seedingAttempted = true;
+          try {
+            const seedRef = doc(db, 'settings', 'shows_seed');
+            const seedSnap = await getDoc(seedRef);
+            if (!seedSnap.exists()) {
+              const batch = writeBatch(db);
+              Object.values(SHOWS).forEach((s, index) => {
+                batch.set(doc(db, 'shows', s.id), {
+                  ...s,
+                  order: s.order ?? index,
+                  isArchived: false,
+                  createdAt: new Date().toISOString()
+                });
+              });
+              batch.set(seedRef, {
+                initialized: true,
+                seededAt: new Date().toISOString()
+              });
+              await batch.commit();
+            }
+          } catch (seedErr) {
+            console.error('Error seeding default shows:', seedErr);
+          }
+        }
+        return;
+      }
+
+      const loaded: ShowConfig[] = [];
+      snapshot.forEach((docSnap) => {
+        loaded.push({ id: docSnap.id, ...docSnap.data() } as ShowConfig);
+      });
+      loaded.sort((a, b) => {
+        const orderDiff = (a.order ?? 999) - (b.order ?? 999);
+        if (orderDiff !== 0) return orderDiff;
+        return a.name.localeCompare(b.name, 'sr-RS');
+      });
+      setAllShows(loaded);
+    }, (error) => {
+      console.error('Firestore shows snapshot error:', error);
+    });
+
+    return () => unsubscribe();
+  }, [currentUser]);
+
   // Log out helper
   const handleLogout = async () => {
     localStorage.removeItem('editor_session');
@@ -402,7 +476,7 @@ export default function App() {
     ];
 
     const rows = filteredGuests.map(g => {
-      const showName = SHOWS[g.showId]?.name || g.showId;
+      const showName = showsMap[g.showId]?.name || g.showId;
       const statusLabel = GUEST_STATUS_MAP[g.status]?.label || g.status;
       const appointmentDateFormatted = new Date(g.appointmentDate).toLocaleDateString('sr-RS');
       const createdAtFormatted = new Date(g.createdAt).toLocaleDateString('sr-RS') + ' ' + new Date(g.createdAt).toLocaleTimeString('sr-RS', { hour: '2-digit', minute: '2-digit' });
@@ -583,6 +657,7 @@ export default function App() {
         dateStr={dateStr}
         showToast={showToast}
         guests={guests}
+        showsMap={showsMap}
       />
     );
   }
@@ -656,10 +731,10 @@ export default function App() {
               }`}
             >
               <span className="text-xs uppercase tracking-wider font-semibold">Sve Emisije</span>
-              <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-sm ${selectedShowFilter === 'all' ? 'bg-red-600 text-white' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600'}`}>{guests.length}</span>
+              <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-sm ${selectedShowFilter === 'all' ? 'bg-red-600 text-white' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'}`}>{guests.length}</span>
             </button>
             
-            {Object.values(SHOWS).map((show) => {
+            {activeShows.map((show) => {
               const count = guests.filter((g) => g.showId === show.id).length;
               const isSelected = selectedShowFilter === show.id;
               return (
@@ -678,7 +753,7 @@ export default function App() {
                   <div className="flex flex-col min-w-0">
                     <span className="text-xs font-bold leading-tight truncate">{show.name}</span>
                   </div>
-                  <span className={`text-[10px] font-mono font-bold ml-1 px-1.5 py-0.5 rounded-xs ${isSelected ? 'bg-zinc-900/20 text-zinc-900' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600'}`}>{count}</span>
+                  <span className={`text-[10px] font-mono font-bold ml-1 px-1.5 py-0.5 rounded-xs ${isSelected ? 'bg-zinc-900/20 text-zinc-900 dark:bg-white/20 dark:text-white' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'}`}>{count}</span>
                 </button>
               );
             })}
@@ -711,21 +786,30 @@ export default function App() {
                   ) : userProfile.role === 'admin' || userProfile.assignedShow === 'all' ? (
                     'Sve emisije'
                   ) : userProfile.assignedShows && Array.isArray(userProfile.assignedShows) && userProfile.assignedShows.length > 0 ? (
-                    userProfile.assignedShows.map(id => SHOWS[id]?.name || id).join(', ')
+                    userProfile.assignedShows.map(id => showsMap[id]?.name || id).join(', ')
                   ) : (
-                    SHOWS[userProfile.assignedShow]?.name || 'Nije dodeljeno'
+                    showsMap[userProfile.assignedShow]?.name || 'Nije dodeljeno'
                   )}
                 </span>
               </div>
 
               {userProfile.role === 'admin' && (
-                <button
-                  onClick={() => setIsEditorMgmtOpen(true)}
-                  className="w-full text-center py-1.5 mb-1 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-[10px] font-mono font-bold uppercase tracking-widest rounded transition-all cursor-pointer flex items-center justify-center gap-1.5 hover:opacity-90 active:scale-95"
-                >
-                  <User className="w-3.5 h-3.5" />
-                  Urednici
-                </button>
+                <div className="grid grid-cols-2 gap-1.5 mb-1">
+                  <button
+                    onClick={() => setIsEditorMgmtOpen(true)}
+                    className="w-full text-center py-1.5 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-[10px] font-mono font-bold uppercase tracking-wider rounded transition-all cursor-pointer flex items-center justify-center gap-1 hover:opacity-90 active:scale-95"
+                  >
+                    <User className="w-3.5 h-3.5" />
+                    Urednici
+                  </button>
+                  <button
+                    onClick={() => setIsShowMgmtOpen(true)}
+                    className="w-full text-center py-1.5 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-[10px] font-mono font-bold uppercase tracking-wider rounded transition-all cursor-pointer flex items-center justify-center gap-1 hover:opacity-90 active:scale-95"
+                  >
+                    <Tv className="w-3.5 h-3.5 text-red-500" />
+                    Emisije
+                  </button>
+                </div>
               )}
 
               {(userProfile.role === 'admin' || userProfile.role === 'editor' || userProfile.role === 'viewer') && (
@@ -751,9 +835,9 @@ export default function App() {
               {currentUser && (
                 <button
                   onClick={() => setIsChangePasswordOpen(true)}
-                  className="w-full text-center py-1.5 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-805 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 text-[10px] font-mono font-bold uppercase tracking-widest rounded transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 border border-zinc-200 dark:border-zinc-800/60"
+                  className="w-full text-center py-1.5 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-100 text-[10px] font-mono font-bold uppercase tracking-widest rounded transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 border border-zinc-200 dark:border-zinc-700"
                 >
-                  <Key className="w-3.5 h-3.5" />
+                  <Key className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
                   Promeni lozinku
                 </button>
               )}
@@ -792,7 +876,7 @@ export default function App() {
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
             </div>
             <h2 className="text-3xl font-serif font-black italic uppercase tracking-tighter text-zinc-900 dark:text-white mt-1">
-              {selectedShowFilter === 'all' ? 'SVE EMISIJE' : SHOWS[selectedShowFilter]?.name}
+              {selectedShowFilter === 'all' ? 'SVE EMISIJE' : (showsMap[selectedShowFilter]?.name || selectedShowFilter)}
             </h2>
           </div>
           <div className="flex items-center gap-2.5 shrink-0 self-start lg:self-center">
@@ -988,7 +1072,7 @@ export default function App() {
                 >
                   Sve ({guests.length})
                 </button>
-                {Object.values(SHOWS).map((show) => {
+                {activeShows.map((show) => {
                   const count = guests.filter(g => g.showId === show.id).length;
                   return (
                     <button
@@ -1060,7 +1144,7 @@ export default function App() {
                     <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800 text-xs">
                       {paginatedGuests.map((guest, idx) => {
                         const writable = canEditGuest(guest);
-                        const showCfg = SHOWS[guest.showId];
+                        const showCfg = showsMap[guest.showId];
                         const statusCfg = GUEST_STATUS_MAP[guest.status];
 
                         return (
@@ -1195,8 +1279,12 @@ export default function App() {
                                 <span className={`inline-flex px-2 py-0.5 rounded text-[10px] font-bold ${showCfg.badgeClass}`}>
                                   {showCfg.name}
                                 </span>
+                              ) : guest.showId ? (
+                                <span className="inline-flex px-2 py-0.5 rounded text-[10px] font-bold bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                                  {guest.showId}
+                                </span>
                               ) : (
-                                <span className="text-slate-350 dark:text-slate-700 uppercase italic">Nepoznato</span>
+                                <span className="text-slate-400 dark:text-slate-600 uppercase italic">Nepoznato</span>
                               )}
                             </td>
 
@@ -1250,7 +1338,7 @@ export default function App() {
                 <div className="block md:hidden divide-y divide-zinc-200 dark:divide-zinc-800 bg-white dark:bg-zinc-900">
                   {paginatedGuests.map((guest) => {
                     const writable = canEditGuest(guest);
-                    const showCfg = SHOWS[guest.showId];
+                    const showCfg = showsMap[guest.showId];
                     const statusCfg = GUEST_STATUS_MAP[guest.status];
                     const guestDate = new Date(guest.appointmentDate);
 
@@ -1363,8 +1451,12 @@ export default function App() {
                                 <span className={`inline-flex px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${showCfg.badgeClass}`}>
                                   {showCfg.name}
                                 </span>
+                              ) : guest.showId ? (
+                                <span className="inline-flex px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                                  {guest.showId}
+                                </span>
                               ) : (
-                                <span className="text-zinc-350 dark:text-zinc-650 italic text-[10px]">Nepoznato</span>
+                                <span className="text-zinc-400 dark:text-zinc-600 italic text-[10px]">Nepoznato</span>
                               )}
                             </div>
                           </div>
@@ -1599,6 +1691,8 @@ export default function App() {
             guest={selectedGuest}
             userProfile={userProfile}
             guests={guests}
+            shows={activeShows}
+            showsMap={showsMap}
           />
         )}
       </AnimatePresence>
@@ -1607,6 +1701,19 @@ export default function App() {
         {isEditorMgmtOpen && currentUser && userProfile?.role === 'admin' && (
           <EditorManagement
             onClose={() => setIsEditorMgmtOpen(false)}
+            shows={activeShows}
+            showsMap={showsMap}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isShowMgmtOpen && currentUser && userProfile?.role === 'admin' && (
+          <ShowManagementModal
+            onClose={() => setIsShowMgmtOpen(false)}
+            shows={allShows}
+            guests={guests}
+            showToast={showToast}
           />
         )}
       </AnimatePresence>
@@ -1654,6 +1761,7 @@ export default function App() {
             guests={guests}
             userProfile={userProfile}
             showToast={showToast}
+            showsMap={showsMap}
           />
         )}
       </AnimatePresence>

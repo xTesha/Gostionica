@@ -14,11 +14,12 @@ export enum ShowId {
   STAV = "stav",
   INFO_PLENUM = "info_plenum",
   INFO_POPODNE = "info_popodne",
-  INFO_HRONIKA = "info_hronika"
+  INFO_HRONIKA = "info_hronika",
+  SPECIJAL = "specijal"
 }
 
 export interface ShowConfig {
-  id: ShowId;
+  id: string;
   name: string;
   description: string;
   color: string;       // Theme base color string (e.g. "sky", "indigo", "rose")
@@ -26,9 +27,187 @@ export interface ShowConfig {
   textClass: string;   // Tailwind text color class
   borderClass: string; // Tailwind border class
   badgeClass: string;  // Tailwind badge styling
+  order?: number;
+  isArchived?: boolean;
+  createdAt?: string;
 }
 
-export const SHOWS: Record<ShowId, ShowConfig> = {
+export interface ShowColorPreset {
+  key: string;
+  label: string;
+  dotClass: string;
+  bgClass: string;
+  textClass: string;
+  borderClass: string;
+  badgeClass: string;
+}
+
+export const SHOW_COLOR_PRESETS: ShowColorPreset[] = [
+  {
+    key: "red",
+    label: "Crvena",
+    dotClass: "bg-red-500",
+    bgClass: "bg-red-50/50 dark:bg-red-950/20",
+    textClass: "text-red-700 dark:text-red-300",
+    borderClass: "border-red-100 dark:border-red-900/50",
+    badgeClass: "bg-red-100 text-red-800 dark:bg-red-900/60 dark:text-red-200"
+  },
+  {
+    key: "rose",
+    label: "Ružičasto-crvena",
+    dotClass: "bg-rose-500",
+    bgClass: "bg-rose-50/50 dark:bg-rose-950/20",
+    textClass: "text-rose-700 dark:text-rose-300",
+    borderClass: "border-rose-100 dark:border-rose-900/50",
+    badgeClass: "bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-200"
+  },
+  {
+    key: "orange",
+    label: "Narandžasta",
+    dotClass: "bg-orange-500",
+    bgClass: "bg-orange-50/50 dark:bg-orange-950/20",
+    textClass: "text-orange-700 dark:text-orange-300",
+    borderClass: "border-orange-100 dark:border-orange-900/50",
+    badgeClass: "bg-orange-100 text-orange-800 dark:bg-orange-900/60 dark:text-orange-200"
+  },
+  {
+    key: "amber",
+    label: "Ćilibar",
+    dotClass: "bg-amber-500",
+    bgClass: "bg-amber-50/50 dark:bg-amber-950/20",
+    textClass: "text-amber-700 dark:text-amber-300",
+    borderClass: "border-amber-100 dark:border-amber-900/50",
+    badgeClass: "bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200"
+  },
+  {
+    key: "yellow",
+    label: "Žuta",
+    dotClass: "bg-yellow-500",
+    bgClass: "bg-yellow-50/50 dark:bg-yellow-950/20",
+    textClass: "text-yellow-700 dark:text-yellow-300",
+    borderClass: "border-yellow-100 dark:border-yellow-900/50",
+    badgeClass: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/60 dark:text-yellow-200"
+  },
+  {
+    key: "lime",
+    label: "Limeta",
+    dotClass: "bg-lime-500",
+    bgClass: "bg-lime-50/50 dark:bg-lime-950/20",
+    textClass: "text-lime-700 dark:text-lime-300",
+    borderClass: "border-lime-100 dark:border-lime-900/50",
+    badgeClass: "bg-lime-100 text-lime-800 dark:bg-lime-900/60 dark:text-lime-200"
+  },
+  {
+    key: "green",
+    label: "Zelena",
+    dotClass: "bg-green-500",
+    bgClass: "bg-green-50/50 dark:bg-green-950/20",
+    textClass: "text-green-700 dark:text-green-300",
+    borderClass: "border-green-100 dark:border-green-900/50",
+    badgeClass: "bg-green-100 text-green-800 dark:bg-green-900/60 dark:text-green-200"
+  },
+  {
+    key: "emerald",
+    label: "Smaragdna",
+    dotClass: "bg-emerald-500",
+    bgClass: "bg-emerald-50/50 dark:bg-emerald-950/20",
+    textClass: "text-emerald-700 dark:text-emerald-300",
+    borderClass: "border-emerald-100 dark:border-emerald-900/50",
+    badgeClass: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
+  },
+  {
+    key: "teal",
+    label: "Tirkizna",
+    dotClass: "bg-teal-500",
+    bgClass: "bg-teal-50/50 dark:bg-teal-950/20",
+    textClass: "text-teal-700 dark:text-teal-300",
+    borderClass: "border-teal-100 dark:border-teal-900/50",
+    badgeClass: "bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-200"
+  },
+  {
+    key: "cyan",
+    label: "Cijan",
+    dotClass: "bg-cyan-500",
+    bgClass: "bg-cyan-50/50 dark:bg-cyan-950/20",
+    textClass: "text-cyan-700 dark:text-cyan-300",
+    borderClass: "border-cyan-100 dark:border-cyan-900/50",
+    badgeClass: "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/60 dark:text-cyan-200"
+  },
+  {
+    key: "sky",
+    label: "Nebesko plava",
+    dotClass: "bg-sky-500",
+    bgClass: "bg-sky-50/50 dark:bg-sky-950/20",
+    textClass: "text-sky-700 dark:text-sky-300",
+    borderClass: "border-sky-100 dark:border-sky-900/50",
+    badgeClass: "bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-200"
+  },
+  {
+    key: "blue",
+    label: "Plava",
+    dotClass: "bg-blue-500",
+    bgClass: "bg-blue-50/50 dark:bg-blue-950/20",
+    textClass: "text-blue-700 dark:text-blue-300",
+    borderClass: "border-blue-100 dark:border-blue-900/50",
+    badgeClass: "bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-200"
+  },
+  {
+    key: "indigo",
+    label: "Indigo",
+    dotClass: "bg-indigo-500",
+    bgClass: "bg-indigo-50/50 dark:bg-indigo-950/20",
+    textClass: "text-indigo-700 dark:text-indigo-300",
+    borderClass: "border-indigo-100 dark:border-indigo-900/50",
+    badgeClass: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-200"
+  },
+  {
+    key: "violet",
+    label: "Ljubičasta",
+    dotClass: "bg-violet-500",
+    bgClass: "bg-violet-50/50 dark:bg-violet-950/20",
+    textClass: "text-violet-700 dark:text-violet-300",
+    borderClass: "border-violet-100 dark:border-violet-900/50",
+    badgeClass: "bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-200"
+  },
+  {
+    key: "purple",
+    label: "Purpurna",
+    dotClass: "bg-purple-500",
+    bgClass: "bg-purple-50/50 dark:bg-purple-950/20",
+    textClass: "text-purple-700 dark:text-purple-300",
+    borderClass: "border-purple-100 dark:border-purple-900/50",
+    badgeClass: "bg-purple-100 text-purple-800 dark:bg-purple-900/60 dark:text-purple-200"
+  },
+  {
+    key: "fuchsia",
+    label: "Fuksija",
+    dotClass: "bg-fuchsia-500",
+    bgClass: "bg-fuchsia-50/50 dark:bg-fuchsia-950/20",
+    textClass: "text-fuchsia-700 dark:text-fuchsia-300",
+    borderClass: "border-fuchsia-100 dark:border-fuchsia-900/50",
+    badgeClass: "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-900/60 dark:text-fuchsia-200"
+  },
+  {
+    key: "pink",
+    label: "Roze",
+    dotClass: "bg-pink-500",
+    bgClass: "bg-pink-50/50 dark:bg-pink-950/20",
+    textClass: "text-pink-700 dark:text-pink-300",
+    borderClass: "border-pink-100 dark:border-pink-900/50",
+    badgeClass: "bg-pink-100 text-pink-800 dark:bg-pink-900/60 dark:text-pink-200"
+  },
+  {
+    key: "slate",
+    label: "Siva",
+    dotClass: "bg-slate-500",
+    bgClass: "bg-slate-50/50 dark:bg-slate-900/20",
+    textClass: "text-slate-700 dark:text-slate-300",
+    borderClass: "border-slate-100 dark:border-slate-800",
+    badgeClass: "bg-slate-100 text-slate-800 dark:bg-slate-800/60 dark:text-slate-200"
+  }
+];
+
+export const SHOWS: Record<string, ShowConfig> = {
   [ShowId.BUDILNIK]: {
     id: ShowId.BUDILNIK,
     name: "Budilnik",
@@ -37,7 +216,9 @@ export const SHOWS: Record<ShowId, ShowConfig> = {
     bgClass: "bg-orange-50/50 dark:bg-orange-950/20",
     textClass: "text-orange-700 dark:text-orange-300",
     borderClass: "border-orange-100 dark:border-orange-900/50",
-    badgeClass: "bg-orange-100 text-orange-800 dark:bg-orange-900/60 dark:text-orange-200"
+    badgeClass: "bg-orange-100 text-orange-800 dark:bg-orange-900/60 dark:text-orange-200",
+    order: 0,
+    isArchived: false
   },
   [ShowId.PRVE_INFO]: {
     id: ShowId.PRVE_INFO,
@@ -47,7 +228,9 @@ export const SHOWS: Record<ShowId, ShowConfig> = {
     bgClass: "bg-blue-50/50 dark:bg-blue-950/20",
     textClass: "text-blue-700 dark:text-blue-300",
     borderClass: "border-blue-100 dark:border-blue-900/50",
-    badgeClass: "bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-200"
+    badgeClass: "bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-200",
+    order: 1,
+    isArchived: false
   },
   [ShowId.INFO_JUTRO]: {
     id: ShowId.INFO_JUTRO,
@@ -57,7 +240,9 @@ export const SHOWS: Record<ShowId, ShowConfig> = {
     bgClass: "bg-indigo-50/50 dark:bg-indigo-950/20",
     textClass: "text-indigo-700 dark:text-indigo-300",
     borderClass: "border-indigo-100 dark:border-indigo-900/50",
-    badgeClass: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-200"
+    badgeClass: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-200",
+    order: 2,
+    isArchived: false
   },
   [ShowId.INFO_DAN]: {
     id: ShowId.INFO_DAN,
@@ -67,7 +252,9 @@ export const SHOWS: Record<ShowId, ShowConfig> = {
     bgClass: "bg-sky-50/50 dark:bg-sky-950/20",
     textClass: "text-sky-700 dark:text-sky-300",
     borderClass: "border-sky-100 dark:border-sky-900/50",
-    badgeClass: "bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-200"
+    badgeClass: "bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-200",
+    order: 3,
+    isArchived: false
   },
   [ShowId.BEZ_GARDA]: {
     id: ShowId.BEZ_GARDA,
@@ -77,7 +264,9 @@ export const SHOWS: Record<ShowId, ShowConfig> = {
     bgClass: "bg-emerald-50/50 dark:bg-emerald-950/20",
     textClass: "text-emerald-700 dark:text-emerald-300",
     borderClass: "border-emerald-100 dark:border-emerald-900/50",
-    badgeClass: "bg-emerald-100 text-emerald-800 dark:bg-emerald-350 dark:bg-emerald-950/60 dark:text-emerald-200"
+    badgeClass: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200",
+    order: 4,
+    isArchived: false
   },
   [ShowId.DA_SE_NE_LAZEMO]: {
     id: ShowId.DA_SE_NE_LAZEMO,
@@ -87,7 +276,9 @@ export const SHOWS: Record<ShowId, ShowConfig> = {
     bgClass: "bg-amber-50/50 dark:bg-amber-950/20",
     textClass: "text-amber-700 dark:text-amber-300",
     borderClass: "border-amber-100 dark:border-amber-900/50",
-    badgeClass: "bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200"
+    badgeClass: "bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200",
+    order: 5,
+    isArchived: false
   },
   [ShowId.TAJNE_SVETOG_PISMA]: {
     id: ShowId.TAJNE_SVETOG_PISMA,
@@ -97,7 +288,9 @@ export const SHOWS: Record<ShowId, ShowConfig> = {
     bgClass: "bg-violet-50/50 dark:bg-violet-950/20",
     textClass: "text-violet-700 dark:text-violet-300",
     borderClass: "border-violet-100 dark:border-violet-900/50",
-    badgeClass: "bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-200"
+    badgeClass: "bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-200",
+    order: 6,
+    isArchived: false
   },
   [ShowId.RAT_UZIVO]: {
     id: ShowId.RAT_UZIVO,
@@ -107,7 +300,9 @@ export const SHOWS: Record<ShowId, ShowConfig> = {
     bgClass: "bg-rose-50/50 dark:bg-rose-950/20",
     textClass: "text-rose-700 dark:text-rose-300",
     borderClass: "border-rose-100 dark:border-rose-900/50",
-    badgeClass: "bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-200"
+    badgeClass: "bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-200",
+    order: 7,
+    isArchived: false
   },
   [ShowId.OTVORENI_STUDIO]: {
     id: ShowId.OTVORENI_STUDIO,
@@ -117,7 +312,9 @@ export const SHOWS: Record<ShowId, ShowConfig> = {
     bgClass: "bg-purple-50/50 dark:bg-purple-950/20",
     textClass: "text-purple-700 dark:text-purple-300",
     borderClass: "border-purple-100 dark:border-purple-900/50",
-    badgeClass: "bg-purple-100 text-purple-800 dark:bg-purple-900/60 dark:text-purple-200"
+    badgeClass: "bg-purple-100 text-purple-800 dark:bg-purple-900/60 dark:text-purple-200",
+    order: 8,
+    isArchived: false
   },
   [ShowId.NEPRIJATELJ_VREBA]: {
     id: ShowId.NEPRIJATELJ_VREBA,
@@ -127,7 +324,9 @@ export const SHOWS: Record<ShowId, ShowConfig> = {
     bgClass: "bg-slate-50/50 dark:bg-slate-900/20",
     textClass: "text-slate-700 dark:text-slate-300",
     borderClass: "border-slate-100 dark:border-slate-800",
-    badgeClass: "bg-slate-100 text-slate-800 dark:bg-slate-800/60 dark:text-slate-200"
+    badgeClass: "bg-slate-100 text-slate-800 dark:bg-slate-800/60 dark:text-slate-200",
+    order: 9,
+    isArchived: false
   },
   [ShowId.POLITICKI_OKVIR]: {
     id: ShowId.POLITICKI_OKVIR,
@@ -137,7 +336,9 @@ export const SHOWS: Record<ShowId, ShowConfig> = {
     bgClass: "bg-teal-50/50 dark:bg-teal-950/20",
     textClass: "text-teal-700 dark:text-teal-300",
     borderClass: "border-teal-100 dark:border-teal-900/50",
-    badgeClass: "bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-200"
+    badgeClass: "bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-200",
+    order: 10,
+    isArchived: false
   },
   [ShowId.PARALELA]: {
     id: ShowId.PARALELA,
@@ -147,7 +348,9 @@ export const SHOWS: Record<ShowId, ShowConfig> = {
     bgClass: "bg-fuchsia-50/50 dark:bg-fuchsia-950/20",
     textClass: "text-fuchsia-700 dark:text-fuchsia-300",
     borderClass: "border-fuchsia-100 dark:border-fuchsia-900/50",
-    badgeClass: "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-900/60 dark:text-fuchsia-200"
+    badgeClass: "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-900/60 dark:text-fuchsia-200",
+    order: 11,
+    isArchived: false
   },
   [ShowId.STAV]: {
     id: ShowId.STAV,
@@ -157,7 +360,9 @@ export const SHOWS: Record<ShowId, ShowConfig> = {
     bgClass: "bg-lime-50/50 dark:bg-lime-950/20",
     textClass: "text-lime-700 dark:text-lime-300",
     borderClass: "border-lime-100 dark:border-lime-900/50",
-    badgeClass: "bg-lime-100 text-lime-800 dark:bg-lime-900/60 dark:text-lime-200"
+    badgeClass: "bg-lime-100 text-lime-800 dark:bg-lime-900/60 dark:text-lime-200",
+    order: 12,
+    isArchived: false
   },
   [ShowId.INFO_PLENUM]: {
     id: ShowId.INFO_PLENUM,
@@ -167,7 +372,9 @@ export const SHOWS: Record<ShowId, ShowConfig> = {
     bgClass: "bg-cyan-50/50 dark:bg-cyan-950/20",
     textClass: "text-cyan-700 dark:text-cyan-300",
     borderClass: "border-cyan-100 dark:border-cyan-900/50",
-    badgeClass: "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/60 dark:text-cyan-200"
+    badgeClass: "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/60 dark:text-cyan-200",
+    order: 13,
+    isArchived: false
   },
   [ShowId.INFO_POPODNE]: {
     id: ShowId.INFO_POPODNE,
@@ -177,7 +384,9 @@ export const SHOWS: Record<ShowId, ShowConfig> = {
     bgClass: "bg-green-50/50 dark:bg-green-950/20",
     textClass: "text-green-700 dark:text-green-300",
     borderClass: "border-green-100 dark:border-green-900/50",
-    badgeClass: "bg-green-100 text-green-800 dark:bg-green-900/60 dark:text-green-200"
+    badgeClass: "bg-green-100 text-green-800 dark:bg-green-900/60 dark:text-green-200",
+    order: 14,
+    isArchived: false
   },
   [ShowId.INFO_HRONIKA]: {
     id: ShowId.INFO_HRONIKA,
@@ -187,7 +396,21 @@ export const SHOWS: Record<ShowId, ShowConfig> = {
     bgClass: "bg-pink-50/50 dark:bg-pink-950/20",
     textClass: "text-pink-700 dark:text-pink-300",
     borderClass: "border-pink-100 dark:border-pink-900/50",
-    badgeClass: "bg-pink-100 text-pink-800 dark:bg-pink-900/60 dark:text-pink-200"
+    badgeClass: "bg-pink-100 text-pink-800 dark:bg-pink-900/60 dark:text-pink-200",
+    order: 15,
+    isArchived: false
+  },
+  [ShowId.SPECIJAL]: {
+    id: ShowId.SPECIJAL,
+    name: "Specijal",
+    description: "Specijalne emisije, vanredni program i ekskluzivni gosti",
+    color: "red",
+    bgClass: "bg-red-50/50 dark:bg-red-950/20",
+    textClass: "text-red-700 dark:text-red-300",
+    borderClass: "border-red-100 dark:border-red-900/50",
+    badgeClass: "bg-red-100 text-red-800 dark:bg-red-900/60 dark:text-red-200",
+    order: 16,
+    isArchived: false
   }
 };
 
@@ -198,8 +421,8 @@ export interface UserProfile {
   email: string;
   displayName: string;
   role: UserRole;
-  assignedShow: ShowId | "all";
-  assignedShows?: ShowId[];
+  assignedShow: string;
+  assignedShows?: string[];
   createdAt: string;
   isDeleted?: boolean;
   password?: string;
@@ -246,7 +469,7 @@ export interface Guest {
   contactPhone: string;
   notes: string;
   status: GuestConfirmationStatus;
-  showId: ShowId;
+  showId: string;
   createdByUid: string;
   createdByEmail: string;
   createdByName: string;
