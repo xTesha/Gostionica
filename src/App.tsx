@@ -568,6 +568,25 @@ export default function App() {
     }
 
     return matchesSearch && matchesShow && matchesStatus && matchesTime;
+  }).sort((a, b) => {
+    const dateA = a.appointmentDate || '';
+    const dateB = b.appointmentDate || '';
+    if (dateA !== dateB) {
+      return dateB.localeCompare(dateA);
+    }
+
+    const toMinutes = (time?: string): number => {
+      const match = (time || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+      if (!match) return Number.MAX_SAFE_INTEGER;
+      return parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
+    };
+
+    const timeDiff = toMinutes(a.appointmentTime) - toMinutes(b.appointmentTime);
+    if (timeDiff !== 0) {
+      return timeDiff;
+    }
+
+    return (a.appointmentTime || '').localeCompare(b.appointmentTime || '');
   });
 
   // Pagination calculations
